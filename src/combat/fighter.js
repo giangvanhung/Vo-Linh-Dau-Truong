@@ -63,6 +63,7 @@ export class Fighter {
     this.flightStamina = 0;
     this.freeFlying = false;
     this.flightX = this.flightY = 0;
+    this.flightVelocityX = this.flightVelocityY = 0;
     this.awakeningUnlocked = false;
     this.awakeningWindow = 0;
     this.lastConfirmedAttack = null;
@@ -196,6 +197,7 @@ export class Fighter {
   startFlight() {
     if (this.flight) {
       this.freeFlying = true;
+      if (this.characterId === 'mai' && this.onGround) this.flightVelocityY = -this.flight.speed;
       this.vy = 0;
       this.runJump = null;
     } else this.flightTarget = this.y - this.evolution.flightHeight;
@@ -241,6 +243,7 @@ export class Fighter {
     this.flightTarget = null;
     this.freeFlying = false;
     this.flightX = this.flightY = 0;
+    this.flightVelocityX = this.flightVelocityY = 0;
     this.vy = Math.max(0, this.vy);
   }
 
@@ -519,7 +522,13 @@ export class Fighter {
   update(dt, world, target) {
     updateHungAirCombo(this, target, dt);
     if (this.dash) {
-      this.x += this.dash.facing * this.dash.distance / this.dash.frames;
+      const { facing, distance, frames, elapsed, roll } = this.dash;
+      let step = distance / frames;
+      if (this.characterId === 'mai' && !roll) {
+        // Integrate a front-loaded speed curve so the full dash still covers distance.
+        step *= 1 + .62 * (1 - (2 * elapsed + 1) / frames);
+      }
+      this.x += facing * step;
       this.dash.elapsed++;
     }
     this.flash = Math.max(0, this.flash - dt);
@@ -566,11 +575,21 @@ export class Fighter {
     if (this.freeFlying) {
       const flight = this.flight;
       const speed = flight.speed / Math.max(1, Math.hypot(this.flightX, this.flightY));
-      this.x += this.flightX * speed * dt;
+      let vx = this.flightX * speed;
+      let vy = this.flightY * speed;
+      if (this.characterId === 'mai') {
+        const response = 1 - Math.exp(-15 * dt);
+        this.flightVelocityX += (vx - this.flightVelocityX) * response;
+        this.flightVelocityY += (vy - this.flightVelocityY) * response;
+        vx = this.flightVelocityX;
+        vy = this.flightVelocityY;
+      }
+      this.x += vx * dt;
       this.clampX(world);
       const floor = stageFloorAt(world, this.x, this.y);
       const ceiling = Math.min(floor, this.height + 8 - world.height * world.groundRatio);
-      this.y = Math.max(ceiling, Math.min(floor, this.y + this.flightY * speed * dt));
+      this.y = Math.max(ceiling, Math.min(floor, this.y + vy * dt));
+      if (this.characterId === 'mai' && (this.y === ceiling || this.y === floor)) this.flightVelocityY = 0;
       this.flightStamina = Math.max(0, this.flightStamina - flight.drain * dt);
       if ((this.flightY > 0 && this.y >= floor) || this.flightStamina === 0) this.stopFlight();
     }

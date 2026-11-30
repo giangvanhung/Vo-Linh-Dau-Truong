@@ -34,6 +34,57 @@ function connect(first, second, id, definition = first.attacks[id]) {
   return contact && applyHit(contact);
 }
 
+test('Mai builds walking speed, carries a running jump and brakes at the end of a dash', () => {
+  const mai = fighter('mai', 250, 1);
+  const opponent = fighter('hung', 900, -1);
+  const controls = { world, jumpVelocity: config.stage.jumpVelocity };
+  const move = input => {
+    const start = mai.x;
+    applyControls(mai, opponent, input, controls);
+    return mai.x - start;
+  };
+  assert(move({ direction: 1 }) < move({ direction: 1 }));
+  assert(move({}) > 0);
+  assert.equal(move({}), 0);
+  mai.moving = true;
+  move({ direction: 1, jump: true });
+  advance(mai, opponent, 12);
+  assert(!mai.onGround && move({}) > 0);
+  advance(mai, opponent, 60);
+  assert(mai.startDash(false));
+  const start = mai.x;
+  const { frames, distance } = mai.dash;
+  advance(mai, opponent, 1);
+  const firstStep = mai.x - start;
+  advance(mai, opponent, frames - 2);
+  const beforeLast = mai.x;
+  advance(mai, opponent, 1);
+  assert(firstStep > mai.x - beforeLast);
+  assert(Math.abs(mai.x - start - distance) < 1e-8);
+});
+
+test('Mai takes off on a tap and eases into horizontal flight', () => {
+  const flightWorld = { ...world, height: 600, groundRatio: .825 };
+  const mai = fighter('mai', 250, 1);
+  const opponent = fighter('hung', 900, -1);
+  const controls = { world: flightWorld, jumpVelocity: config.stage.jumpVelocity };
+  mai.awakeningLevel = 1;
+  mai.awakeningBarrier = 100;
+  mai.flightStamina = 100;
+  applyControls(mai, opponent, { jump: true }, controls);
+  mai.update(FRAME_SECONDS, flightWorld, opponent);
+  applyControls(mai, opponent, { direction: 1 }, controls);
+  mai.update(FRAME_SECONDS, flightWorld, opponent);
+  const firstSpeed = mai.flightVelocityX;
+  mai.update(FRAME_SECONDS, flightWorld, opponent);
+  assert(mai.freeFlying && mai.y < -8);
+  assert(firstSpeed > 0 && mai.flightVelocityX > firstSpeed && mai.flightVelocityX < mai.flight.speed);
+  applyControls(mai, opponent, { crouch: true }, controls);
+  for (let frame = 0; frame < 40; frame++) mai.update(FRAME_SECONDS, flightWorld, opponent);
+  assert(mai.onGround && !mai.freeFlying);
+  assert.equal(mai.flightVelocityX, 0);
+});
+
 test('Mai trades strikes at flight altitude in either facing and lands after being hit', () => {
   const flightWorld = { ...world, height: 600, groundRatio: .825 };
   const controls = {

@@ -193,7 +193,7 @@ export function createSpriteRenderer(ctx, characters, drawHeld = () => {}, getHu
       clock.flightStart = fighter.freeFlying && !clock.flying
         ? 66 : Math.max(0, (clock.flightStart ?? 0) - delta);
       clock.flying = fighter.freeFlying;
-      const leanTarget = fighter.freeFlying ? (fighter.flightX * facing * .15 - fighter.flightY * .07) : 0;
+      const leanTarget = fighter.freeFlying ? ((fighter.flightVelocityX * facing * .18 - fighter.flightVelocityY * .08) / fighter.flight.speed) : 0;
       clock.flightLean = (clock.flightLean ?? 0) + (leanTarget - (clock.flightLean ?? 0)) * Math.min(1, delta / 54);
       clock.facing = facing;
       clock.airborne = !fighter.onGround;

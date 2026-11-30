@@ -112,6 +112,23 @@ const strikes = {
   maiLowPunch: ['low', 'lowPunch', 'low'],
 };
 
+function maiPunchMotion(attack) {
+  if (attack?.kickStyle || attack?.lowStance || attack?.mainWeapon || attack?.pickupWeapon
+    || (attack?.id !== 'light' && attack?.id !== 'heavy')
+    || (attack.animation && !['light_punch', 'heavy_punch'].includes(attack.animation))) return null;
+  const rear = attack.limbSide === 'right';
+  const age = attack.elapsed - attack.startup;
+  const load = Math.min(1, attack.elapsed / Math.max(1, attack.startup - 1));
+  const release = Math.max(0, 1 - (age - attack.active) / Math.max(1, attack.recovery * .55));
+  const drive = age < 0 ? -Math.sin(load * Math.PI / 2) * .46 : Math.min(1, release);
+  return {
+    rear,
+    // The hip moves less than the shoulder, with a stronger turn on the rear-hand strike.
+    shear: drive * (rear ? .105 : .052),
+    width: 1 - Math.abs(drive) * (rear ? .055 : .025),
+  };
+}
+
 export function maiPoseName(fighter, name, time, stride, transition = {}) {
   const attack = fighter.attack;
   if (name === 'ko') return time < 75 ? 'hit' : time < 170 ? 'fall' : 'down';
@@ -134,15 +151,17 @@ export function maiPoseName(fighter, name, time, stride, transition = {}) {
       light: 'light_punch', heavy: 'heavy_punch', kick: 'kick',
     }[attack.id]] ?? strikes.skill_1;
     const age = attack.elapsed - attack.startup;
-    const unarmedLight = attack.id === 'light' && !armed && !attack.lowStance;
-    const rearPunch = unarmedLight && attack.limbSide === 'right';
+    const punchMotion = maiPunchMotion(attack);
+    const rearPunch = punchMotion?.rear;
     const airborne = !fighter.onGround && !attack.pickupWeapon && !attack.mainWeapon;
     if (age < 0 || (attack.pulses && !fighter.activePulse && fighter.attackActive)) {
       if (attack.maiPreviousPose && attack.elapsed < Math.min(2, attack.startup)) return attack.maiPreviousPose;
-      return rearPunch ? 'windup' : airborne ? 'jump' : windup;
+      return airborne ? 'jump' : rearPunch ? 'windup' : windup;
     }
-    if (fighter.attackActive) return rearPunch ? 'punch' : strike;
-    if (unarmedLight && age < attack.active + Math.ceil(attack.recovery / 3)) return rearPunch ? 'windup' : airborne ? 'jump' : 'block';
+    if (fighter.attackActive) return punchMotion ? (rearPunch ? 'punch' : 'palm') : strike;
+    if (punchMotion && age < attack.active + Math.ceil(attack.recovery / 3)) {
+      return airborne ? 'jump' : rearPunch ? 'windup' : 'block';
+    }
     if (airborne) return 'jump';
     if (attack.id === 'ultimate' && age < attack.active + 7) return 'lowStep';
     return recovery;
@@ -153,11 +172,14 @@ export function maiPoseName(fighter, name, time, stride, transition = {}) {
   if (name === 'crouchWalk') return Math.floor(stride / 10) % 2 ? 'lowStep' : 'low';
   if (name === 'block') return fighter.crouching ? 'lowBlock' : 'block';
   if (name === 'jump') {
-    if (fighter.freeFlying) return transition.flightStart > 35 ? 'lowStep' : 'jump';
+    if (fighter.freeFlying) return transition.flightStart > 35 ? 'lowStep'
+      : fighter.flightVelocityY > 95 ? 'lowStep' : 'jump';
+    if (fighter.runJump?.frames < 3) return 'runA';
     return fighter.vy > 75 ? 'lowStep' : 'jump';
   }
   if (name === 'roll') return fighter.dash.elapsed < fighter.dash.frames * .84 ? 'jump' : 'low';
-  if (name === 'dash') return fighter.dash.elapsed < fighter.dash.frames * .72 ? 'dash' : 'lowStep';
+  if (name === 'dash') return fighter.dash.elapsed === 0 || fighter.dash.elapsed >= fighter.dash.frames * .72
+    ? 'lowStep' : 'dash';
   if (name === 'crouch') return 'low';
   return name === 'charge' ? 'gather' : 'guard';
 }
@@ -166,9 +188,10 @@ export function drawMaiPose(ctx, images, fighter, name, time, animationTime, str
   if (drawStandingKick(ctx, images[3], fighter, name, drawWeapon)) return true;
   const pose = maiPoseName(fighter, name, time, stride, transition);
   const base = poses[pose];
-  const running = (pose === 'runA' || pose === 'runB') && images[2];
+  const running = name === 'run' && (pose === 'runA' || pose === 'runB') && images[2];
   const image = running || images[base ? 0 : 1];
-  const runFrame = ((Math.floor(stride / 11) % 8) + 8) % 8;
+  const runPhase = stride / 9;
+  const runFrame = ((Math.round(runPhase) % 8) + 8) % 8;
   const frame = running ? runPoses[runFrame] : base ?? lowPoses[pose];
   if (!image || !frame) return false;
   const [left, top, right, bottom, anchorX, anchorY, handX, handY] = frame;
@@ -177,6 +200,17 @@ export function drawMaiPose(ctx, images, fighter, name, time, animationTime, str
   const height = bottom - top;
   const bob = pose === 'guard' || pose === 'gather' ? Math.sin(animationTime / 145) * .012 : 0;
   ctx.save();
+  if (running) {
+    // Two weight transfers per cycle, with the swing arms baked into the sheet.
+    const weight = Math.cos(runPhase * Math.PI / 2);
+    ctx.transform(1, 0, -.018 * Math.sin(runPhase * Math.PI / 4), 1 - .012 * weight, 0, 0);
+  }
+  const motion = maiPunchMotion(fighter.attack);
+  if (motion && ['palm', 'punch', 'windup', 'block'].includes(pose)) {
+    const linked = fighter.attack.maiPreviousPose && fighter.attack.elapsed < Math.min(2, fighter.attack.startup);
+    const shear = linked ? (pose === 'punch' ? .105 : .052) : motion.shear;
+    ctx.transform(motion.width, 0, -shear, 1, 0, 0);
+  }
   if (name === 'jump' && transition?.flightLean) {
     ctx.translate(0, -49);
     ctx.rotate(transition.flightLean);

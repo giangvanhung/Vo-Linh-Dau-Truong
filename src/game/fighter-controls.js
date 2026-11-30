@@ -3,6 +3,8 @@ import { readSuperMotion, superAttackFor } from './super-motion.js';
 import { followHungLaunch } from './hung-air-combo.js';
 
 export function applyControls(fighter, target, input, { jumpVelocity, world, useAttack, activateAwakening, dropWeapon, toast }) {
+  const mai = fighter.characterId === 'mai';
+  const directionInput = input.direction || 0;
   if (input.direction && !input.guard && !fighter.disabled && !fighter.attacking && !fighter.dash) {
     fighter.facing = input.direction;
   }
@@ -14,7 +16,7 @@ export function applyControls(fighter, target, input, { jumpVelocity, world, use
   const canBuffer = !fighter.disabled && !input.guard && !input.action && !input.charge;
   if (!canBuffer) fighter.bufferedAttack = null;
   const superMotion = readSuperMotion(fighter, input);
-  const runDrift = fighter.runJump ? fighter.runJump.direction * Math.max(0, 1 - fighter.runJump.frames / 10) : 0;
+  const runDrift = fighter.runJump ? fighter.runJump.direction * Math.max(0, 1 - fighter.runJump.frames / (mai ? 18 : 10)) : 0;
   fighter.airDirection = !fighter.onGround && !fighter.disabled ? input.direction || runDrift : 0;
   if (input.action === 'awaken' && activateAwakening(fighter)) return;
   if (input.action === 'dropWeapon' && dropWeapon(fighter)) return;
@@ -44,7 +46,10 @@ export function applyControls(fighter, target, input, { jumpVelocity, world, use
     if (runningJump) fighter.runJump = { direction, stride: fighter.walkDistance, frames: 0 };
     fighter.jumpBuffer = null;
     if (beginFlight || (fighter.canFly && !fighter.flight)) fighter.startFlight();
-    else fighter.vy = -jumpVelocity * fighter.jumpMultiplier;
+    else {
+      fighter.vy = -jumpVelocity * fighter.jumpMultiplier * (mai && runningJump ? .94 : 1);
+    }
+    if (mai) fighter.maiWalkInput = 0;
     fighter.airDirection = direction;
     fighter.superMotionFrames = 0;
     fighter.onGround = false;
@@ -116,9 +121,17 @@ export function applyControls(fighter, target, input, { jumpVelocity, world, use
   const canMove = canSteer && fighter.canMoveDuringAttack;
   const crouchGuard = fighter.blocking;
   fighter.crouching = fighter.attacking ? Boolean(fighter.attack.lowStance) : Boolean((canMove || crouchGuard) && crouch);
+  if (mai) {
+    const walkInput = canMove && fighter.onGround && !fighter.freeFlying ? directionInput : 0;
+    const previous = fighter.maiWalkInput ?? 0;
+    const step = walkInput ? .28 : .48;
+    fighter.maiWalkInput = canMove && fighter.onGround && !fighter.freeFlying
+      ? previous + Math.max(-step, Math.min(step, walkInput - previous)) : 0;
+  }
   if (canMove && !fighter.freeFlying) {
-    const direction = fighter.onGround ? input.direction : fighter.airDirection;
-    fighter.x += direction * fighter.walkingSpeed * (fighter.crouching ? .33 : 1) * FRAME_SECONDS;
+    const direction = fighter.onGround ? (mai ? fighter.maiWalkInput : directionInput) : fighter.airDirection;
+    const airSpeed = mai && !fighter.onGround ? .82 : 1;
+    fighter.x += direction * fighter.walkingSpeed * airSpeed * (fighter.crouching ? .33 : 1) * FRAME_SECONDS;
   } else if (canSteer && fighter.onGround && fighter.attack?.forwardStepFrames > fighter.attack?.elapsed
     && input.direction === fighter.attack.facing) {
     fighter.advanceTowardOpponent(target, input.direction, fighter.walkingSpeed * FRAME_SECONDS);
