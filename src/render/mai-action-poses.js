@@ -5,8 +5,9 @@ import { applyKickBalance } from './fighter-motion.js';
 export const maiPosePaths = [
   '/assets/characters/mai/wind-action-poses.png',
   '/assets/characters/mai/wind-low-poses.png',
-  '/assets/characters/mai/wind-run-poses.png',
+  '/assets/characters/mai/wind-walk-poses.png',
   '/assets/characters/mai/wind-kick-poses.png',
+  '/assets/characters/mai/wind-punch-poses.png',
 ];
 
 const standingKicks = {
@@ -83,16 +84,26 @@ const lowPoses = {
   slash: [1010, 566, 1496, 973, 1287, 956, 1461, 681],
 };
 
-const runPoses = [
-  [68, 15, 428, 437, 238, 421, 336, 154],
-  [519, 18, 804, 439, 664, 423, 773, 186],
-  [950, 16, 1253, 439, 1105, 423, 1217, 163],
-  [1374, 16, 1706, 439, 1533, 425, 1669, 149],
-  [64, 453, 429, 882, 239, 867, 337, 604],
-  [520, 459, 804, 882, 667, 867, 773, 612],
-  [951, 463, 1251, 882, 1107, 867, 1221, 607],
-  [1373, 453, 1714, 882, 1540, 868, 1676, 601],
+// Heel contact, weight transfer, passing and push-off, repeated for the other leg.
+const walkPoses = [
+  [0, 0, 443, 443, 244, 424, 200, 265],
+  [443, 0, 887, 443, 687, 425, 663, 270],
+  [887, 0, 1330, 443, 1131, 425, 1127, 269],
+  [1330, 0, 1774, 443, 1578, 423, 1621, 256],
+  [0, 443, 443, 887, 243, 867, 297, 692],
+  [443, 443, 887, 887, 686, 868, 741, 695],
+  [887, 443, 1330, 887, 1131, 868, 1174, 694],
+  [1330, 443, 1774, 887, 1576, 867, 1641, 686],
 ];
+const walkCycleDistance = 96;
+
+// Both hands share a planted stance. Each row has its own preparation and extension.
+const punchPoses = {
+  guard: [0, 0, 623, 630, 321, 594, 411, 177],
+  palm: [623, 0, 1247, 630, 904, 594, 1158, 162],
+  windup: [0, 630, 623, 1261, 318, 1224, 280, 885],
+  punch: [623, 630, 1247, 1261, 900, 1224, 1166, 794],
+};
 
 const strikes = {
   light_punch: ['guard', 'palm', 'guard'],
@@ -159,6 +170,7 @@ export function maiPoseName(fighter, name, time, stride, transition = {}) {
       return airborne ? 'jump' : rearPunch ? 'windup' : windup;
     }
     if (fighter.attackActive) return punchMotion ? (rearPunch ? 'punch' : 'palm') : strike;
+    if (punchMotion && !airborne && age < attack.active + 3) return rearPunch ? 'punch' : 'palm';
     if (punchMotion && age < attack.active + Math.ceil(attack.recovery / 3)) {
       return airborne ? 'jump' : rearPunch ? 'windup' : 'block';
     }
@@ -188,26 +200,24 @@ export function drawMaiPose(ctx, images, fighter, name, time, animationTime, str
   if (drawStandingKick(ctx, images[3], fighter, name, drawWeapon)) return true;
   const pose = maiPoseName(fighter, name, time, stride, transition);
   const base = poses[pose];
-  const running = name === 'run' && (pose === 'runA' || pose === 'runB') && images[2];
-  const image = running || images[base ? 0 : 1];
-  const runPhase = stride / 9;
-  const runFrame = ((Math.round(runPhase) % 8) + 8) % 8;
-  const frame = running ? runPoses[runFrame] : base ?? lowPoses[pose];
+  const attack = fighter.attack;
+  const motion = maiPunchMotion(attack);
+  const linked = attack?.maiPreviousPose && attack.elapsed < Math.min(2, attack.startup);
+  const punching = images[4] && fighter.onGround && punchPoses[pose]
+    && ((motion && ['light_punch', 'heavy_punch'].includes(name))
+      || (linked && pose === attack.maiPreviousPose));
+  const walking = name === 'run' && (pose === 'runA' || pose === 'runB') && images[2];
+  const image = punching ? images[4] : walking || images[base ? 0 : 1];
+  const walkFrame = Math.floor(Math.abs(stride) / walkCycleDistance * walkPoses.length) % walkPoses.length;
+  const frame = punching ? punchPoses[pose] : walking ? walkPoses[walkFrame] : base ?? lowPoses[pose];
   if (!image || !frame) return false;
   const [left, top, right, bottom, anchorX, anchorY, handX, handY] = frame;
-  const scale = (fighter.sprite.displaySize ?? 128) * .86 / (running ? 395 : base ? 298 : 407);
+  const scale = (fighter.sprite.displaySize ?? 128) * .86 / (punching ? 576 : walking ? 404 : base ? 298 : 407);
   const width = right - left;
   const height = bottom - top;
-  const bob = pose === 'guard' || pose === 'gather' ? Math.sin(animationTime / 145) * .012 : 0;
+  const bob = !punching && (pose === 'guard' || pose === 'gather') ? Math.sin(animationTime / 145) * .012 : 0;
   ctx.save();
-  if (running) {
-    // Two weight transfers per cycle, with the swing arms baked into the sheet.
-    const weight = Math.cos(runPhase * Math.PI / 2);
-    ctx.transform(1, 0, -.018 * Math.sin(runPhase * Math.PI / 4), 1 - .012 * weight, 0, 0);
-  }
-  const motion = maiPunchMotion(fighter.attack);
-  if (motion && ['palm', 'punch', 'windup', 'block'].includes(pose)) {
-    const linked = fighter.attack.maiPreviousPose && fighter.attack.elapsed < Math.min(2, fighter.attack.startup);
+  if (!punching && motion && ['palm', 'punch', 'windup', 'block'].includes(pose)) {
     const shear = linked ? (pose === 'punch' ? .105 : .052) : motion.shear;
     ctx.transform(motion.width, 0, -shear, 1, 0, 0);
   }

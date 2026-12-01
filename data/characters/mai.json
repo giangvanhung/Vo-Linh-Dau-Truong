@@ -257,13 +257,13 @@
     "light": {
       "label": "ĐẤM NHẸ",
       "damage": 6,
-      "startup": 4,
-      "active": 4,
+      "startup": 7,
+      "active": 6,
       "recovery": 9,
       "range": 37,
       "knockback": 83,
       "hitstun": 17,
-      "hitstop": 0,
+      "hitstop": 3,
       "guardDamage": 15,
       "cancelInto": [
         "light",
