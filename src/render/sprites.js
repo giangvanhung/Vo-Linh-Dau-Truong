@@ -6,7 +6,7 @@ import { atlasGrip, poseGrip, stillGrip } from './weapon-grips.js';
 import { drawNewFighter } from './new-fighters.js';
 import { drawDetailedFighter, prepareDetailedFighter, prepareSupportPoses } from './detailed-fighters.js';
 import { drawHungEvolution } from './hung-evolution.js';
-import { drawHung3dPose, hung3dPaths } from './hung-3d-poses.js';
+import { drawHungGroundFrame } from './hung-ground-frames.js';
 import { drawMaiPose, maiPosePaths } from './mai-action-poses.js';
 import { applyHungRollPose, drawHungPose, hungAirborneFrame, hungComboKickPose, hungCrouchFrame, hungCrouchWalkFrame, hungDodgeFrame, hungFallFrame, hungKickFrame, hungPosePaths, hungTechniqueFrame, hungTurnFrame, hungWalkFrame, maskHungScarf } from './hung-action-poses.js';
 
@@ -94,12 +94,12 @@ export function createSpriteRenderer(ctx, characters, drawHeld = () => {}, getHu
   const details = new Map();
   const maiPoses = [];
   const hungPoses = {};
-  const hung3d = {};
+  let hungGroundSheet;
   const maskedHungPoses = {};
   if (characters.hung) {
-    for (const [kind, path] of Object.entries(hung3dPaths)) {
-      loadImage(path).then(image => { hung3d[kind] = image; }).catch(() => {});
-    }
+    loadImage('/assets/characters/hung/ground-32.png').then(image => {
+      hungGroundSheet = image;
+    }).catch(() => {});
     for (const [kind, path] of Object.entries(hungPosePaths)) {
       loadImage(path).then(image => {
         hungPoses[kind] = image;
@@ -283,10 +283,10 @@ export function createSpriteRenderer(ctx, characters, drawHeld = () => {}, getHu
     }
     if (isHung) {
       clock.landing = previousName === 'jump' && fighter.onGround ? 50 : Math.max(0, (clock.landing ?? 0) - delta);
-      if (drawHung3dPose(ctx, hung3d, fighter, name, ground, clock.landing, filter, animationTime - clock.start)) return true;
     }
     const hungLanding = isHung && hungPoses.landing && clock.landing > 0
       && (name === 'idle' || (name === 'run' && clock.landing >= 33));
+    if (isHung && !hungLanding && drawHungGroundFrame(ctx, hungGroundSheet, fighter, name, ground, filter)) return true;
     const hungAirborne = isHung && name === 'jump' && hungPoses.airborne
       && !fighter.weapon && !fighter.weaponUses;
     const airborneFrame = hungAirborne ? hungAirborneFrame(fighter) : -1;
