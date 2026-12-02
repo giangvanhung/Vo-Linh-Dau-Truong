@@ -1,0 +1,183 @@
+:root {
+  color-scheme: dark;
+  --arena-base: #101517;
+  --arena-face: #242e30;
+  --arena-recess: #151c1e;
+  --arena-edge: #495351;
+  --arena-text: #eee5d6;
+  --arena-muted: #c2beb0;
+  --arena-bronze: #c8a77b;
+  --arena-jade: #83b0a4;
+  --arena-depth: inset 0 1px #ffffff12, 0 3px #0b1011, 0 6px 12px #0004;
+}
+
+body {
+  background: radial-gradient(ellipse at 50% 0%, #283331, var(--arena-base) 64%);
+}
+
+.game-card {
+  border-color: var(--arena-edge);
+  border-radius: 12px;
+  box-shadow: 0 22px 58px #0009;
+}
+
+.arena-topline {
+  min-height: 44px;
+  background: linear-gradient(#293335, #171e20);
+  border-color: var(--arena-edge);
+  color: var(--arena-muted);
+  font-size: 10px;
+}
+
+.stage-wrap #menu-panel {
+  isolation: isolate;
+  transform: none;
+  background: linear-gradient(90deg, #101719 3%, #101719f5 31%, #1017199c 57%, #10171935 100%),
+    var(--arena-base) url('/assets/menu/linh-gioi.jpg') 67% center / cover no-repeat;
+}
+
+#menu-panel .menu-layout {
+  width: min(100%, 482px);
+  gap: clamp(16px, 2.4vw, 28px);
+}
+
+#menu-panel .menu-brand {
+  perspective: 800px;
+}
+
+#menu-panel #menu-title {
+  color: var(--arena-text);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 700;
+  font-size: clamp(48px, 6.7vw, 88px);
+  letter-spacing: -.045em;
+  text-shadow: 0 2px #504336, 0 4px #171612, 0 10px 24px #000a;
+  transform: rotateY(5deg);
+  transform-origin: left center;
+}
+
+#menu-panel #menu-title em { color: var(--arena-bronze); }
+
+#menu-panel .menu-actions {
+  padding: clamp(9px, 1.6vw, 16px);
+  border: 1px solid var(--arena-edge);
+  border-top-color: #72796c;
+  border-radius: 10px;
+  background: linear-gradient(140deg, #283332ed, #111719f5 64%);
+  box-shadow: inset 0 0 0 3px #10171965, 0 7px #0a1011, 0 18px 32px #0008;
+}
+
+#menu-panel :is(.menu-modes, .menu-utilities) { gap: 9px; }
+
+.stage-wrap #menu-panel :is(.menu-mode, .menu-utility) {
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 11px;
+  color: var(--arena-text);
+  border-color: var(--arena-edge);
+  background: linear-gradient(var(--arena-face), var(--arena-recess));
+  box-shadow: var(--arena-depth);
+  touch-action: manipulation;
+  transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+#menu-panel .menu-mode span { line-height: 1.25; }
+#menu-panel .menu-mode small { color: var(--arena-muted); }
+#menu-panel .menu-utilities { border-color: var(--arena-edge); }
+
+.stage-wrap #menu-panel #campaign-button {
+  min-height: 58px;
+  padding-inline-end: 44px;
+  border-color: #a28561;
+  color: #f5e6cc;
+  background: linear-gradient(170deg, #624d36, #35291f);
+}
+
+#menu-panel #campaign-button small { color: #e1cdb0; }
+#menu-panel #campaign-button::after { color: var(--arena-bronze); }
+
+.stage-wrap #menu-panel #lan-button { border-color: #55716a; }
+.stage-wrap #menu-panel #campaign-button:hover,
+.stage-wrap #menu-panel :is(.menu-mode, .menu-utility):hover:not(:disabled) {
+  border-color: var(--arena-bronze);
+  background: linear-gradient(#364542, #212c2d);
+}
+
+.stage-wrap #menu-panel #campaign-button:hover { background: linear-gradient(#70573d, #443426); }
+
+.stage-wrap #menu-panel :is(.menu-mode, .menu-utility):active {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 4px #0007, 0 1px #0b1011;
+}
+
+.stage-wrap .game-panel :is(button, select, input, a):focus-visible {
+  outline: 2px solid #e2c29b;
+  outline-offset: 2px;
+}
+
+:is(#campaign-panel, #equipment-panel, #result-panel:has(#campaign-result-actions:not([hidden]))) {
+  --pve-base: var(--arena-base);
+  --pve-surface: var(--arena-recess);
+  --pve-control: var(--arena-face);
+  --pve-line: var(--arena-edge);
+  --pve-muted: var(--arena-muted);
+  --pve-text: var(--arena-text);
+  --pve-amber: var(--arena-bronze);
+}
+
+.stage-wrap :is(#setup-panel, #campaign-panel, #equipment-panel, .utility-content, #pause-panel, #result-panel) {
+  border-color: var(--arena-edge);
+  background: linear-gradient(145deg, #26312ff7, #13191cf7 68%);
+}
+
+.stage-wrap .game-panel .panel-button:not(:disabled),
+.stage-wrap .game-panel .primary-button:not(:disabled),
+.stage-wrap .roster-card {
+  box-shadow: var(--arena-depth);
+}
+
+.stage-wrap .roster-card:is(.is-selected, :has(:checked)) {
+  box-shadow: inset 0 0 0 1px currentColor, 0 3px #0b1011;
+}
+
+.arena-scene .hud {
+  --fight-surface: var(--arena-recess);
+  --fight-line: var(--arena-edge);
+  --fight-text: var(--arena-text);
+  --fight-muted: var(--arena-muted);
+  --fight-amber: var(--arena-bronze);
+  background: linear-gradient(#242f30, #111719);
+}
+
+.hud .player-hung { --hp-color: #b18a59; }
+.hud .player-mai { --side-accent: var(--arena-jade); --hp-color: #639b94; }
+
+.hud .player-hud .health-track {
+  background: #121719;
+  box-shadow: inset 0 2px 4px #000a;
+}
+
+.hud .player-hud .health-fill {
+  background: linear-gradient(#ffffff30, transparent 42%, #0004), var(--hp-color);
+}
+
+.hud :is(.timer-wrap, .skill-card) { box-shadow: var(--arena-depth); }
+
+@media (max-width: 620px) {
+  .stage-wrap #menu-panel {
+    background: linear-gradient(180deg, #1117193d, #101719db 35%, var(--arena-base) 73%),
+      var(--arena-base) url('/assets/menu/linh-gioi.jpg') 68% top / auto max(280px, 62vw) no-repeat;
+  }
+
+  body:not(.game-expanded) #menu-panel .menu-layout { min-height: 0; padding-top: clamp(55px, 16vw, 100px); }
+  #menu-panel #menu-title { font-size: clamp(36px, 9vw, 58px); }
+  #menu-panel .menu-mode small { font-size: 11px; overflow-wrap: anywhere; }
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+  .game-expanded #menu-panel #menu-title { font-size: clamp(28px, 5vw, 42px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-wrap #menu-panel :is(.menu-mode, .menu-utility) { transition: none; }
+}
